@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PC Remote Control</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: #0a0a0a;
+            min-height: 100vh;
+            padding: 20px;
+            padding-bottom: 280px;
+            color: #ffffff;
+            overflow-x: hidden;
+            transition: padding-bottom 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        body.bottom-bar-collapsed {
+            padding-bottom: 80px;
+        }
+
+        .app-container {
+            max-width: 420px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding-top: 20px;
+        }
+
+        .header h1 {
+            font-size: 28px;
+            font-weight: 300;
+            letter-spacing: 1px;
+            margin-bottom: 8px;
+            color: #ffffff;
+        }
+
+        .header .subtitle {
+            font-size: 14px;
+            color: #888;
+            font-weight: 300;
+        }
+
+        .status-card {
+            background: linear-gradient(135deg, #1a1a1a 0%, #0f0f0f 100%);
+            border-radius: 24px;
+            padding: 20px;
+            margin-bottom: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            font-size: 14px;
+            font-weight: 400;
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        .status-dot.connected {
+            background: #4ade80;
+            box-shadow: 0 0 10px rgba(74, 222, 128, 0.5);
+        }
+
+        .status-dot.disconnected {
+            background: #f87171;
+            box-shadow: 0 0 10px rgba(248, 113, 113, 0.5);
+        }
+
+        .status-dot.connecting {
+            background: #fbbf24;
+            box-shadow: 0 0 10px rgba(251, 191, 36, 0.5);
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .input-card {
+            background: linear-gradient(135deg, #1a1a1a 0%, #0f0f0f 100%);
+            border-radius: 24px;
+            padding: 20px;
+            margin-bottom: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+        }
+
+        .selected-item-card {
+            background: linear-gradient(135deg, #1a1a1a 0%, #0f0f0f 100%);
+            border-radius: 24px;
+            padding: 20px;
+            margin-bottom: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+            display: none;
+            animation: slideDown 0.4s ease-out;
+        }
+
+        .selected-item-card.show {
+            display: block;
+        }
+
+        .selected-item-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .selected-item-icon {
+            width: 32px;
+            height: 32px;
+        }
+
+        .selected-item-icon svg {
+            width: 100%;
+            height: 100%;
+        }
+
+        .selected-item-title {
+            font-size: 16px;
+            font-weight: 500;
+            color: #fff;
+        }
+
+        .selected-item-controls {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+        }
+
+        .control-button {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 12px;
+            text-align: center;
+            font-size: 13px;
+            color: #ccc;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .control-button:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: rgba(255, 255, 255, 0.2);
+            transform: translateY(-2px);
+        }
+
+        .control-button:active {
+            transform: translateY(0);
+        }
+
+        .control-button-icon {
+            width: 18px;
+            height: 18px;
+        }
+
+        .control-button-icon svg {
+            width: 100%;
+            height: 100%;
+        }
+
+        .search-input-group {
+            grid-column: 1 / -1;
+            margin-top: 8px;
+        }
+
+        .search-input {
+            width: 100%;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 12px 16px;
+            font-size: 14px;
+            color: #ffffff;
+            transition: all 0.3s ease;
+            font-family: inherit;
+        }
+
+        .search-input::placeholder {
+            color: #555;
+        }
+
+        .search-input:focus {
+            outline: none;
+            border-color: rgba(255, 255, 255, 0.3);
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .input-group {
+            margin-bottom: 16px;
+        }
+
+        .input-group:last-child {
+            margin-bottom: 0;
+        }
+
+        label {
+            display: block;
+            font-size: 12px;
+            color: #888;
+            margin-bottom: 8px;
+            font-weight: 400;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        input {
+            width: 100%;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 14px 16px;
+            font-size: 15px;
+            color: #ffffff;
+            transition: all 0.3s ease;
+            font-family: inherit;
+        }
+
+        input::placeholder {
+            color: #555;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: rgba(255, 255, 255, 0.3);
+            background: rgba(255, 255, 255, 0.05);
+            box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.05);
+        }
+
+        .bottom-bar {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: linear-gradient(180deg, rgba(10, 10, 10, 0) 0%, rgba(10, 10, 10, 0.95) 20%, #0a0a0a 100%);
+            backdrop-filter: blur(20px);
+            padding: 20px;
+            padding-top: 15px;
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+            z-index: 1000;
+            transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            transform: translateY(0);
+        }
+
+        .bottom-bar.collapsed {
+            transform: translateY(calc(100% - 60px));
+        }
+
+        .bottom-bar-toggle {
+            width: 100%;
+            max-width: 420px;
+            margin: 0 auto 15px;
+            background: linear-gradient(135deg, #1a1a1a 0%, #0f0f0f 100%);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 16px;
+            padding: 12px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            transition: all 0.3s ease;
+            color: #ccc;
+            font-size: 13px;
+        }
+
+        .bottom-bar-toggle:hover {
+            background: linear-gradient(135deg, #222 0%, #1a1a1a 100%);
+            border-color: rgba(255, 255, 255, 0.1);
+        }
+
+        .bottom-bar-toggle-icon {
+            font-size: 18px;
+            transition: transform 0.3s ease;
+        }
+
+        .bottom-bar.collapsed .bottom-bar-toggle-icon {
+            transform: rotate(180deg);
+        }
+
+        .controls-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 16px;
+            max-width: 420px;
+            margin: 0 auto;
+            transition: opacity 0.3s ease, transform 0.3s ease;
+        }
+
+        .bottom-bar.collapsed .controls-grid {
+            opacity: 0;
+            transform: translateY(20px);
+            pointer-events: none;
+        }
+
+        .controls-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 16px;
+            max-width: 420px;
+            margin: 0 auto;
+        }
+
+        .control-card {
+            background: linear-gradient(135deg, #1a1a1a 0%, #0f0f0f 100%);
+            border-radius: 20px;
+            padding: 24px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+            animation: slideUpCard 0.6s ease-out backwards;
+        }
+
+        .control-card:nth-child(1) {
+            animation-delay: 0.1s;
+        }
+
+        .control-card:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+
+        .control-card:nth-child(3) {
+            animation-delay: 0.3s;
+        }
+
+        .control-card:nth-child(4) {
+            animation-delay: 0.4s;
+        }
+
+        @keyframes slideUpCard {
+            from {
+                transform: translateY(50px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        .control-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.05) 0%, transparent 100%);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .control-card:hover::before {
+            opacity: 1;
+        }
+
+        .control-card:active {
+            transform: scale(0.98);
+        }
+
+        .control-card:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .control-icon {
+            width: 40px;
+            height: 40px;
+            margin: 0 auto 12px;
+            display: block;
+        }
+
+        .control-icon svg {
+            width: 100%;
+            height: 100%;
+        }
+
+        .control-label {
+            font-size: 13px;
+            color: #ccc;
+            font-weight: 400;
+            letter-spacing: 0.3px;
+        }
+
+        .control-card.youtube {
+            border-top: 2px solid rgba(255, 0, 0, 0.3);
+        }
+
+        .control-card.youtube:hover {
+            border-color: rgba(255, 0, 0, 0.5);
+            box-shadow: 0 8px 32px rgba(255, 0, 0, 0.2);
+        }
+
+        .control-card.spotify {
+            border-top: 2px solid rgba(29, 185, 84, 0.3);
+        }
+
+        .control-card.spotify:hover {
+            border-color: rgba(29, 185, 84, 0.5);
+            box-shadow: 0 8px 32px rgba(29, 185, 84, 0.2);
+        }
+
+        .control-card.vscode {
+            border-top: 2px solid rgba(0, 122, 204, 0.3);
+        }
+
+        .control-card.vscode:hover {
+            border-color: rgba(0, 122, 204, 0.5);
+            box-shadow: 0 8px 32px rgba(0, 122, 204, 0.2);
+        }
+
+        .screenshot-card {
+            border-top: 2px solid rgba(255, 107, 107, 0.3);
+        }
+
+        .screenshot-card:hover {
+            border-color: rgba(255, 107, 107, 0.5);
+            box-shadow: 0 8px 32px rgba(255, 107, 107, 0.2);
+        }
+
+        .screenshot-card:hover {
+            border-color: rgba(255, 107, 107, 0.4);
+            box-shadow: 0 8px 32px rgba(255, 107, 107, 0.2);
+            transform: translateY(-2px);
+        }
+
+        .screenshot-card:active {
+            transform: translateY(0);
+        }
+
+        .screenshot-card:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+
+        .screenshot-container {
+            background: linear-gradient(135deg, #1a1a1a 0%, #0f0f0f 100%);
+            border-radius: 24px;
+            padding: 20px;
+            margin-bottom: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+            display: none;
+        }
+
+        .screenshot-container.show {
+            display: block;
+            animation: slideDown 0.4s ease-out;
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .screenshot-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .screenshot-title {
+            font-size: 14px;
+            color: #ccc;
+            font-weight: 400;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .close-screenshot {
+            background: rgba(255, 107, 107, 0.2);
+            color: #ff6b6b;
+            border: 1px solid rgba(255, 107, 107, 0.3);
+            border-radius: 50%;
+            width: 32px;
+            height: 32px;
+            cursor: pointer;
+            font-size: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+        }
+
+        .close-screenshot:hover {
+            background: rgba(255, 107, 107, 0.3);
+            border-color: rgba(255, 107, 107, 0.5);
+            transform: rotate(90deg);
+        }
+
+        .screenshot-image {
+            width: 100%;
+            border-radius: 16px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            animation: fadeIn 0.5s ease-in;
+            max-height: 70vh;
+            object-fit: contain;
+            background: #000;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: scale(0.98);
+            }
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        .message {
+            background: linear-gradient(135deg, #1a1a1a 0%, #0f0f0f 100%);
+            border-radius: 16px;
+            padding: 14px 18px;
+            margin-bottom: 20px;
+            font-size: 13px;
+            text-align: center;
+            display: none;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .message.show {
+            display: block;
+            animation: slideDown 0.3s ease-out;
+        }
+
+        .message.success {
+            border-color: rgba(74, 222, 128, 0.3);
+            color: #4ade80;
+        }
+
+        .message.error {
+            border-color: rgba(248, 113, 113, 0.3);
+            color: #f87171;
+        }
+
+        @media (max-width: 480px) {
+            body {
+                padding-bottom: 300px;
+            }
+            
+            .bottom-bar {
+                padding: 15px;
+                padding-top: 12px;
+            }
+
+            .bottom-bar.collapsed {
+                transform: translateY(calc(100% - 55px));
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <div class="header">
+            <h1>PC Remote</h1>
+            <p class="subtitle">Controle remoto</p>
+        </div>
+
+        <div class="status-card">
+            <div id="status" class="status-indicator">
+                <span class="status-dot disconnected"></span>
+                <span>Desconectado</span>
+            </div>
+        </div>
+
+        <div class="input-card">
+            <div class="input-group">
+                <label for="serverIp">Servidor</label>
+                <input 
+                    type="text" 
+                    id="serverIp" 
+                    placeholder="192.168.1.100:3000"
+                    value=""
+                >
+            </div>
+        </div>
+
+        <div id="selectedItemCard" class="selected-item-card">
+            <div class="selected-item-header">
+                <div class="selected-item-icon" id="selectedItemIcon"></div>
+                <div class="selected-item-title" id="selectedItemTitle"></div>
+            </div>
+            <div class="selected-item-controls" id="selectedItemControls"></div>
+        </div>
+
+        <div id="screenshotContainer" class="screenshot-container">
+            <div class="screenshot-header">
+                <span class="screenshot-title">Tela do PC</span>
+                <button class="close-screenshot" onclick="closeScreenshot()">×</button>
+            </div>
+            <img id="screenshotImage" class="screenshot-image" alt="Screenshot do PC">
+        </div>
+
+        <div id="message" class="message"></div>
+    </div>
+
+    <div class="bottom-bar" id="bottomBar">
+        <div class="bottom-bar-toggle" onclick="toggleBottomBar()">
+            <span class="bottom-bar-toggle-icon">▼</span>
+            <span>Controles</span>
+        </div>
+        <div class="controls-grid">
+            <div class="control-card youtube" onclick="sendCommand('OPEN_YOUTUBE')">
+                <span class="control-icon">
+                    <svg viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
+                    </svg>
+                </span>
+                <span class="control-label">YouTube</span>
+            </div>
+            <div class="control-card spotify" onclick="sendCommand('OPEN_SPOTIFY')">
+                <span class="control-icon">
+                    <svg viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.42 1.56-.299.421-1.02.599-1.559.3z"/>
+                    </svg>
+                </span>
+                <span class="control-label">Spotify</span>
+            </div>
+            <div class="control-card vscode" onclick="sendCommand('OPEN_VSCODE')">
+                <span class="control-icon">
+                    <svg viewBox="0 0 256 256" fill="currentColor">
+                        <path d="M234.3 38.6L177.4 8.8c-6.8-3.9-15.2-2.6-20.6 3.1L48.2 120.3 16.6 96.5c-4.6-3.4-11-3-15.1 1l-0.4 0.4c-4.3 4.3-4.1 11.3 0.5 15.4l27.6 25.7-27.6 25.7c-4.6 4.1-4.8 11.1-0.5 15.4l0.4 0.4c4.1 4.1 10.5 4.4 15.1 1l31.6-23.8 108.6 108.4c5.4 5.7 13.8 7 20.6 3.1l56.9-29.8c5.2-3 8.5-8.6 8.5-14.6V53.2c0-6-3.3-11.6-8.5-14.6zM177.4 198.3L83.7 128l93.7-70.3v140.6z"/>
+                    </svg>
+                </span>
+                <span class="control-label">VSCode</span>
+            </div>
+            <div class="control-card screenshot-card" id="btnScreenshot" onclick="sendCommand('TAKE_SCREENSHOT')">
+                <span class="control-icon screenshot-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/>
+                        <line x1="8" y1="21" x2="16" y2="21"/>
+                        <line x1="12" y1="17" x2="12" y2="21"/>
+                        <circle cx="12" cy="10" r="3"/>
+                    </svg>
+                </span>
+                <span class="control-label">Capturar</span>
+            </div>
+
+    <script type="module">
+        const TOKEN = 'secure-token-2024';
+        let ws = null;
+        let serverIp = '';
+
+        const statusEl = document.getElementById('status');
+        const serverIpInput = document.getElementById('serverIp');
+        const messageEl = document.getElementById('message');
+
+        function updateStatus(status, text) {
+            const dot = statusEl.querySelector('.status-dot');
+            const textSpan = statusEl.querySelector('span:last-child');
+            
+            dot.className = `status-dot ${status}`;
+            textSpan.textContent = text;
+        }
+
+        function showMessage(text, type = 'success') {
+            messageEl.textContent = text;
+            messageEl.className = `message show ${type}`;
+            setTimeout(() => {
+                messageEl.classList.remove('show');
+            }, 3000);
+        }
+
+        function connect() {
+            serverIp = serverIpInput.value.trim();
+
+            if (!serverIp) {
+                showMessage('Insira o IP do servidor', 'error');
+                return;
+            }
+
+            const wsUrl = serverIp.startsWith('ws://') || serverIp.startsWith('wss://')
+                ? serverIp
+                : `ws://${serverIp}`;
+
+            updateStatus('connecting', 'Conectando...');
+
+            try {
+                ws = new WebSocket(wsUrl);
+
+                ws.onopen = () => {
+                    updateStatus('connected', 'Conectado');
+                    showMessage('Conectado ao servidor', 'success');
+                };
+
+                ws.onmessage = (event) => {
+                    try {
+                        const data = JSON.parse(event.data);
+                        
+                        const btn = document.getElementById('btnScreenshot');
+                        if (btn) {
+                            btn.disabled = false;
+                            btn.innerHTML = '<span class="control-icon screenshot-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/><circle cx="12" cy="10" r="3"/></svg></span><span class="control-label">Capturar</span>';
+                        }
+
+                        if (data.status === 'OK') {
+                            if (data.image) {
+                                showScreenshot(data.image);
+                                showMessage('Screenshot capturado', 'success');
+                            } else {
+                                showMessage('Comando executado', 'success');
+                            }
+                        } else {
+                            showMessage(data.message || 'Erro ao executar', 'error');
+                        }
+                    } catch (error) {
+                        console.error('Erro ao processar mensagem:', error);
+                        const btn = document.getElementById('btnScreenshot');
+                        if (btn) {
+                            btn.disabled = false;
+                            btn.innerHTML = '<span class="control-icon screenshot-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/><circle cx="12" cy="10" r="3"/></svg></span><span class="control-label">Capturar</span>';
+                        }
+                    }
+                };
+
+                ws.onerror = (error) => {
+                    console.error('Erro no WebSocket:', error);
+                    updateStatus('disconnected', 'Erro na conexão');
+                    showMessage('Erro ao conectar. Verifique o IP.', 'error');
+                    const btn = document.getElementById('btnScreenshot');
+                    if (btn) {
+                        btn.disabled = false;
+                        btn.innerHTML = '<span class="control-icon screenshot-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/><circle cx="12" cy="10" r="3"/></svg></span><span class="control-label">Capturar</span>';
+                    }
+                };
+
+                ws.onclose = () => {
+                    updateStatus('disconnected', 'Desconectado');
+                    ws = null;
+                };
+
+            } catch (error) {
+                updateStatus('disconnected', 'Erro na conexão');
+                showMessage('Erro ao criar conexão', 'error');
+            }
+        }
+
+        serverIpInput.addEventListener('blur', connect);
+
+        window.addEventListener('load', () => {
+            const currentHost = window.location.hostname;
+            if (currentHost && currentHost !== 'localhost' && currentHost !== '127.0.0.1') {
+                serverIpInput.value = `${currentHost}:3000`;
+            }
+            setTimeout(connect, 500);
+        });
+
+        function showScreenshot(imageData) {
+            const container = document.getElementById('screenshotContainer');
+            const image = document.getElementById('screenshotImage');
+            image.src = imageData;
+            container.classList.add('show');
+            container.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        window.closeScreenshot = function() {
+            const container = document.getElementById('screenshotContainer');
+            container.classList.remove('show');
+        };
+
+        window.toggleBottomBar = function() {
+            const bottomBar = document.getElementById('bottomBar');
+            const isCollapsed = bottomBar.classList.toggle('collapsed');
+            document.body.classList.toggle('bottom-bar-collapsed', isCollapsed);
+        };
+
+        function showSelectedItem(itemType) {
+            const card = document.getElementById('selectedItemCard');
+            const iconEl = document.getElementById('selectedItemIcon');
+            const titleEl = document.getElementById('selectedItemTitle');
+            const controlsEl = document.getElementById('selectedItemControls');
+            
+            // Fechar bottom bar
+            const bottomBar = document.getElementById('bottomBar');
+            if (!bottomBar.classList.contains('collapsed')) {
+                bottomBar.classList.add('collapsed');
+                document.body.classList.add('bottom-bar-collapsed');
+            }
+            
+            // Definir ícone e título
+            const items = {
+                'OPEN_YOUTUBE': {
+                    icon: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>',
+                    title: 'YouTube',
+                    controls: `
+                        <div class="control-button" onclick="sendCommand('YOUTUBE_PAUSE')">
+                            <span class="control-button-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg></span>
+                            <span>Pausar</span>
+                        </div>
+                        <div class="control-button" onclick="sendCommand('YOUTUBE_SEARCH')">
+                            <span class="control-button-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg></span>
+                            <span>Pesquisar</span>
+                        </div>
+                        <div class="search-input-group">
+                            <input type="text" class="search-input" id="youtubeSearchInput" placeholder="Digite sua pesquisa...">
+                            <button class="control-button" style="margin-top: 8px;" onclick="searchYouTube()">Buscar</button>
+                        </div>
+                    `
+                },
+                'OPEN_SPOTIFY': {
+                    icon: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.42 1.56-.299.421-1.02.599-1.559.3z"/></svg>',
+                    title: 'Spotify',
+                    controls: `
+                        <div class="control-button" onclick="sendCommand('SPOTIFY_PLAY_PAUSE')">
+                            <span class="control-button-icon"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></span>
+                            <span>Play/Pause</span>
+                        </div>
+                        <div class="control-button" onclick="sendCommand('SPOTIFY_NEXT')">
+                            <span class="control-button-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg></span>
+                            <span>Próxima</span>
+                        </div>
+                        <div class="control-button" onclick="sendCommand('SPOTIFY_PREV')">
+                            <span class="control-button-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg></span>
+                            <span>Anterior</span>
+                        </div>
+                    `
+                },
+                'OPEN_VSCODE': {
+                    icon: '<svg viewBox="0 0 256 256" fill="currentColor"><path d="M234.3 38.6L177.4 8.8c-6.8-3.9-15.2-2.6-20.6 3.1L48.2 120.3 16.6 96.5c-4.6-3.4-11-3-15.1 1l-0.4 0.4c-4.3 4.3-4.1 11.3 0.5 15.4l27.6 25.7-27.6 25.7c-4.6 4.1-4.8 11.1-0.5 15.4l0.4 0.4c4.1 4.1 10.5 4.4 15.1 1l31.6-23.8 108.6 108.4c5.4 5.7 13.8 7 20.6 3.1l56.9-29.8c5.2-3 8.5-8.6 8.5-14.6V53.2c0-6-3.3-11.6-8.5-14.6zM177.4 198.3L83.7 128l93.7-70.3v140.6z"/></svg>',
+                    title: 'VSCode',
+                    controls: `
+                        <div class="control-button" onclick="sendCommand('VSCODE_TERMINAL')">
+                            <span class="control-button-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg></span>
+                            <span>Terminal</span>
+                        </div>
+                        <div class="control-button" onclick="sendCommand('VSCODE_COMMAND')">
+                            <span class="control-button-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></span>
+                            <span>Comando</span>
+                        </div>
+                    `
+                },
+                'TAKE_SCREENSHOT': {
+                    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/><circle cx="12" cy="10" r="3"/></svg>',
+                    title: 'Captura de Tela',
+                    controls: `
+                        <div class="control-button" style="grid-column: 1 / -1;" onclick="sendCommand('TAKE_SCREENSHOT')">
+                            <span class="control-button-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/><circle cx="12" cy="10" r="3"/></svg></span>
+                            <span>Capturar Agora</span>
+                        </div>
+                    `
+                }
+            };
+            
+            const item = items[itemType];
+            if (item) {
+                iconEl.innerHTML = item.icon;
+                titleEl.textContent = item.title;
+                controlsEl.innerHTML = item.controls;
+                card.classList.add('show');
+            }
+        }
+
+        window.searchYouTube = function() {
+            const input = document.getElementById('youtubeSearchInput');
+            const query = input.value.trim();
+            if (query) {
+                sendCommand('YOUTUBE_SEARCH', { query: query });
+                input.value = '';
+            }
+        };
+
+        window.sendCommand = function(command, data = {}) {
+            if (!ws || ws.readyState !== WebSocket.OPEN) {
+                showMessage('Não conectado. Verifique a conexão.', 'error');
+                connect();
+                return;
+            }
+
+            // Mostrar item selecionado e fechar bottom bar
+            if (['OPEN_YOUTUBE', 'OPEN_SPOTIFY', 'OPEN_VSCODE', 'TAKE_SCREENSHOT'].includes(command)) {
+                showSelectedItem(command);
+            }
+
+            if (command === 'TAKE_SCREENSHOT') {
+                const btn = document.getElementById('btnScreenshot');
+                if (btn) {
+                    btn.disabled = true;
+                    btn.innerHTML = '<span class="control-icon screenshot-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></span><span class="control-label">Capturando...</span>';
+                }
+                showMessage('Capturando screenshot...', 'success');
+            }
+
+            const message = {
+                token: TOKEN,
+                command: command,
+                ...data
+            };
+
+            ws.send(JSON.stringify(message));
+        };
+    </script>
+</body>
+</html>

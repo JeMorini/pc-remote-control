@@ -1,0 +1,21 @@
+{
+  "name": "pc-remote-control",
+  "version": "1.0.0",
+  "description": "Remote control for PC via WebSocket",
+  "type": "module",
+  "main": "agent.js",
+  "scripts": {
+    "start": "node agent.js"
+  },
+  "keywords": [
+    "websocket",
+    "remote-control"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "ws": "^8.16.0",
+    "screenshot-desktop": "^1.15.0"
+  }
+}
+
